@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ChevronDown,
   CalendarDays,
+  LoaderCircle,
   UsersRound,
   Menu,
   X,
@@ -605,7 +606,7 @@ export default function Home() {
         {panel === "admin" &&
           (!rows ? (
             <form onSubmit={form((data) => run("login", data))}>
-              <small>Amara ? Front desk</small>
+              <small>Amara · Front desk</small>
               <h3>Staff access</h3>
               <label>
                 Staff email
@@ -625,8 +626,9 @@ export default function Home() {
                   type="password"
                 />
               </label>
-              <button className="primary" disabled={busy}>
-                {busy ? "Signing in?" : "Sign in"}
+              <button className="primary" disabled={busy} aria-busy={busy}>
+                {busy && <LoaderCircle className="sign-in-spinner" size={18} aria-hidden="true" />}
+                <span aria-live="polite">{busy ? "Signing in..." : "Sign in"}</span>
               </button>
             </form>
           ) : (

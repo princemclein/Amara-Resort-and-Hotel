@@ -602,6 +602,17 @@ details form {
     display: none;
   }
 }
+.primary[aria-busy="true"] {
+  opacity: 1;
+}
+.sign-in-spinner {
+  animation: spin 0.85s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
