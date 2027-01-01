@@ -3,6 +3,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@fontsource/cormorant-garamond": "^6.0.2",
     "@fontsource/dm-sans": "^6.0.2",
+    "@supabase/auth-js": "2.121.0",
     "lucide-react": "^1.98.0",
     "next": "^16.5.3",
     "postgres": "^4.4.0",
@@ -13,7 +14,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "test": "node test.mjs"
+    "test": "node test.mjs && node staff.test.mjs"
   },
   "devDependencies": {
     "playwright": "^1.66.1",

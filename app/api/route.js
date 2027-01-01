@@ -1,17 +1,23 @@
 import { query, fields, insert } from "../../lib/store.mjs";
+import { authenticate, staffSession } from "../../lib/staff.mjs";
 import { today, nights, add } from "../../lib/date.mjs";
 const json = Response.json.bind(Response);
 const fail = (error, status = 400) => json({ error }, { status });
 export async function POST(req) {
   try {
-    const { action, room, a, b, count, name, email, ref, password, rate } =
-      await req.json();
-    const admin =
-      !!process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD;
-    if (
-      ["dashboard", "price", "block", "confirm", "checkin"].includes(action) &&
-      !admin
-    )
+    const body = await req.json();
+    const { action, room, a, b, count, name, email, ref, rate } = body;
+    if (["login", "verify", "logout"].includes(action))
+      return await authenticate(req, body);
+    const admin = [
+      "dashboard",
+      "price",
+      "block",
+      "confirm",
+      "checkin",
+      "staffCancel",
+    ].includes(action);
+    if (admin && !(await staffSession(req)))
       return fail("Staff access required.", 403);
     if (action === "checkin") {
       const [updated] = await query(
@@ -45,7 +51,7 @@ export async function POST(req) {
       await query("update amara.rooms set rate=$1 where id=$2", [rate, room]);
       return json(true);
     }
-    if (["find", "cancel"].includes(action)) {
+    if (["find", "cancel", "staffCancel"].includes(action)) {
       if (!/^[a-f0-9-]{36}$/i.test(ref))
         return fail("Check your booking reference.");
       const match =
@@ -58,10 +64,10 @@ export async function POST(req) {
             " and not cancelled and not checked_in and departure > $4 and ($3 or not confirmed) returning " +
             fields;
       const args = [ref, email || "", admin];
-      if (action === "cancel") args.push(today());
+      if (action !== "find") args.push(today());
       const [stay] = await query(sql, args);
       if (stay) return json(stay);
-      return action === "cancel"
+      return action !== "find"
         ? fail(
             "Unable to cancel. Check the latest booking status or contact the hotel.",
             409,

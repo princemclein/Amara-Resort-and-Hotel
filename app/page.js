@@ -94,7 +94,7 @@ async function api(action, data) {
     body: JSON.stringify({ action, ...data }),
   });
   const value = await res.json();
-  if (!res.ok) throw Error(value.error);
+  if (!res.ok) throw Object.assign(Error(value.error), { status: res.status });
   if (!value)
     throw Error("No matching reservation. Check your reference and email.");
   return value;
@@ -132,12 +132,32 @@ export default function Home() {
     [stay, T] = useState(null),
     [error, E] = useState(""),
     [busy, W] = useState(false),
-    [password, K] = useState(""),
+    [challenge, setChallenge] = useState(null),
     [rows, D] = useState(null),
     [photo, F] = useState(1),
     [version, V] = useState(0),
     [warning, H] = useState("");
   const dialog = useRef(null);
+  const generation = useRef(0);
+  useEffect(() => {
+    if (!rows && !challenge) return;
+    const end = Date.now() + (rows ? 15 : 5) * 60000;
+    const expire = () => {
+      if (Date.now() < end) return;
+      generation.current++;
+      D(null);
+      setChallenge(null);
+      W(false);
+      E("Your session expired. Please sign in again.");
+      api("logout").catch(() => {});
+    };
+    const timer = setTimeout(expire, end - Date.now() + 50);
+    document.addEventListener("visibilitychange", expire);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", expire);
+    };
+  }, [rows, challenge]);
   const dates = { a, b, count },
     duration = nights(a, b);
   useEffect(() => {
@@ -179,10 +199,13 @@ export default function Home() {
     dialog.current.scrollTop = 0;
   }
   function close() {
+    generation.current++;
+    if (panel === "admin") api("logout").catch(() => {});
     dialog.current.close();
     P("");
     E("");
-    K("");
+    setChallenge(null);
+    W(false);
     D(null);
     T(null);
   }
@@ -191,22 +214,38 @@ export default function Home() {
     document.getElementById("rooms").scrollIntoView();
   }
   async function run(action, data = {}) {
+    const request = generation.current;
     W(true);
     E("");
     try {
-      const value = await api(action, { ...data, password });
+      const value = await api(action, data);
+      if (request !== generation.current) return;
+      if (action === "login") {
+        setChallenge(value);
+        return;
+      }
       if (["book", "find", "cancel"].includes(action) && !rows) {
         T(value);
         open("stay");
-      } else
-        D(
-          action === "dashboard" ? value : await api("dashboard", { password }),
-        );
+      } else {
+        const list = action === "dashboard" ? value : await api("dashboard");
+        if (request === generation.current) {
+          D(list);
+          setChallenge(null);
+        }
+      }
     } catch (e) {
+      if (request !== generation.current) return;
+      if (e.status === 403 || e.status === 429) {
+        D(null);
+        setChallenge(null);
+      }
       E(e.message);
     } finally {
-      W(false);
-      V((n) => n + 1);
+      if (request === generation.current) {
+        W(false);
+        if (!["login", "verify", "dashboard"].includes(action)) V((n) => n + 1);
+      }
     }
   }
   const form = (fn) => (e) => {
@@ -573,25 +612,94 @@ export default function Home() {
         )}
         {panel === "admin" &&
           (!rows ? (
-            <form onSubmit={form(() => run("dashboard"))}>
-              <h3>Staff access</h3>
-              <label>
-                Password
-                <input
-                  required
-                  type="password"
-                  value={password}
-                  onChange={(e) => K(e.target.value)}
-                />
-              </label>
+            <form
+              key={challenge ? "verify" : "login"}
+              onSubmit={form((data) =>
+                run(challenge ? "verify" : "login", data),
+              )}
+            >
+              <small>Amara · Front desk</small>
+              <h3>{challenge ? "Verify your identity" : "Staff access"}</h3>
+              {challenge ? (
+                <>
+                  {challenge.qr && (
+                    <>
+                      <p>
+                        Scan this QR code with your authenticator app. Keep it
+                        private.
+                      </p>
+                      <img
+                        className="totp"
+                        src={challenge.qr}
+                        alt="Authenticator setup QR code"
+                      />
+                    </>
+                  )}
+                  <label>
+                    Six-digit authenticator code
+                    <input
+                      name="code"
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      required
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label>
+                    Staff email
+                    <input
+                      name="email"
+                      autoComplete="username"
+                      type="email"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Password
+                    <input
+                      required
+                      name="password"
+                      autoComplete="current-password"
+                      type="password"
+                    />
+                  </label>
+                </>
+              )}
               <button className="primary" disabled={busy}>
-                Sign in
+                {busy
+                  ? "Please wait…"
+                  : challenge
+                    ? "Verify and sign in"
+                    : "Sign in"}
               </button>
+              {challenge && (
+                <button
+                  type="button"
+                  className="link"
+                  disabled={busy}
+                  onClick={() => {
+                    setChallenge(null);
+                    E("");
+                    api("logout").catch(() => {});
+                  }}
+                >
+                  Start again
+                </button>
+              )}
             </form>
           ) : (
             <>
               <h3>Front desk</h3>
-              <button onClick={() => run("dashboard")}>Refresh</button>
+              <div className="staff-actions">
+                <button disabled={busy} onClick={() => run("dashboard")}>
+                  Refresh
+                </button>
+                <button onClick={close}>Sign out</button>
+              </div>
               <h4 aria-live="polite">
                 Awaiting confirmation ({pending.length})
               </h4>
@@ -744,7 +852,7 @@ export default function Home() {
                         disabled={busy}
                         onClick={() =>
                           confirm("Release these dates?") &&
-                          run("cancel", { ref: s.ref })
+                          run("staffCancel", { ref: s.ref })
                         }
                       >
                         {s.maintenance ? "Release dates" : "Cancel booking"}
