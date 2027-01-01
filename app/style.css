@@ -634,11 +634,3 @@ details form {
   display: flex;
   justify-content: space-between;
 }
-dialog img.totp {
-  width: min(100%, 232px);
-  aspect-ratio: 1;
-  object-fit: contain;
-  margin: 16px auto;
-  background: white;
-  padding: 10px;
-}

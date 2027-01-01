@@ -5,7 +5,10 @@ import { readFile } from "node:fs/promises";
 import { POST } from "./app/api/route.js";
 const db = new PGlite();
 await db.exec(await readFile("schema.sql", "utf8"));
-globalThis.amaraDB = async (q, args) => (await db.query(q, args)).rows;
+delete process.env.DATABASE_URL;
+globalThis.amaraPools = new Map([
+  ["local", async (q, args) => (await db.query(q, args)).rows],
+]);
 await db.exec(await readFile("staff.sql", "utf8"));
 const staff = crypto.randomUUID();
 const cookie = "amara-local=" + crypto.randomUUID();

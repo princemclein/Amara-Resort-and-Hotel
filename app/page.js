@@ -132,7 +132,6 @@ export default function Home() {
     [stay, T] = useState(null),
     [error, E] = useState(""),
     [busy, W] = useState(false),
-    [challenge, setChallenge] = useState(null),
     [rows, D] = useState(null),
     [photo, F] = useState(1),
     [version, V] = useState(0),
@@ -140,13 +139,12 @@ export default function Home() {
   const dialog = useRef(null);
   const generation = useRef(0);
   useEffect(() => {
-    if (!rows && !challenge) return;
-    const end = Date.now() + (rows ? 15 : 5) * 60000;
+    if (!rows) return;
+    const end = Date.now() + 15 * 60000;
     const expire = () => {
       if (Date.now() < end) return;
       generation.current++;
       D(null);
-      setChallenge(null);
       W(false);
       E("Your session expired. Please sign in again.");
       api("logout").catch(() => {});
@@ -157,7 +155,7 @@ export default function Home() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", expire);
     };
-  }, [rows, challenge]);
+  }, [rows]);
   const dates = { a, b, count },
     duration = nights(a, b);
   useEffect(() => {
@@ -204,7 +202,6 @@ export default function Home() {
     dialog.current.close();
     P("");
     E("");
-    setChallenge(null);
     W(false);
     D(null);
     T(null);
@@ -220,10 +217,7 @@ export default function Home() {
     try {
       const value = await api(action, data);
       if (request !== generation.current) return;
-      if (action === "login") {
-        setChallenge(value);
-        return;
-      }
+
       if (["book", "find", "cancel"].includes(action) && !rows) {
         T(value);
         open("stay");
@@ -231,20 +225,18 @@ export default function Home() {
         const list = action === "dashboard" ? value : await api("dashboard");
         if (request === generation.current) {
           D(list);
-          setChallenge(null);
         }
       }
     } catch (e) {
       if (request !== generation.current) return;
       if (e.status === 403 || e.status === 429) {
         D(null);
-        setChallenge(null);
       }
       E(e.message);
     } finally {
       if (request === generation.current) {
         W(false);
-        if (!["login", "verify", "dashboard"].includes(action)) V((n) => n + 1);
+        if (!["login", "dashboard"].includes(action)) V((n) => n + 1);
       }
     }
   }
@@ -612,84 +604,30 @@ export default function Home() {
         )}
         {panel === "admin" &&
           (!rows ? (
-            <form
-              key={challenge ? "verify" : "login"}
-              onSubmit={form((data) =>
-                run(challenge ? "verify" : "login", data),
-              )}
-            >
-              <small>Amara · Front desk</small>
-              <h3>{challenge ? "Verify your identity" : "Staff access"}</h3>
-              {challenge ? (
-                <>
-                  {challenge.qr && (
-                    <>
-                      <p>
-                        Scan this QR code with your authenticator app. Keep it
-                        private.
-                      </p>
-                      <img
-                        className="totp"
-                        src={challenge.qr}
-                        alt="Authenticator setup QR code"
-                      />
-                    </>
-                  )}
-                  <label>
-                    Six-digit authenticator code
-                    <input
-                      name="code"
-                      autoComplete="one-time-code"
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      required
-                    />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label>
-                    Staff email
-                    <input
-                      name="email"
-                      autoComplete="username"
-                      type="email"
-                      required
-                    />
-                  </label>
-                  <label>
-                    Password
-                    <input
-                      required
-                      name="password"
-                      autoComplete="current-password"
-                      type="password"
-                    />
-                  </label>
-                </>
-              )}
+            <form onSubmit={form((data) => run("login", data))}>
+              <small>Amara ? Front desk</small>
+              <h3>Staff access</h3>
+              <label>
+                Staff email
+                <input
+                  name="email"
+                  autoComplete="username"
+                  type="email"
+                  required
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  required
+                  name="password"
+                  autoComplete="current-password"
+                  type="password"
+                />
+              </label>
               <button className="primary" disabled={busy}>
-                {busy
-                  ? "Please wait…"
-                  : challenge
-                    ? "Verify and sign in"
-                    : "Sign in"}
+                {busy ? "Signing in?" : "Sign in"}
               </button>
-              {challenge && (
-                <button
-                  type="button"
-                  className="link"
-                  disabled={busy}
-                  onClick={() => {
-                    setChallenge(null);
-                    E("");
-                    api("logout").catch(() => {});
-                  }}
-                >
-                  Start again
-                </button>
-              )}
             </form>
           ) : (
             <>

@@ -7,7 +7,7 @@ export async function POST(req) {
   try {
     const body = await req.json();
     const { action, room, a, b, count, name, email, ref, rate } = body;
-    if (["login", "verify", "logout"].includes(action))
+    if (["login", "logout"].includes(action))
       return await authenticate(req, body);
     const admin = [
       "dashboard",
